@@ -1,6 +1,6 @@
 // Configura tus datos aquí:
-export const BUSINESS_PHONE = "584121234567"; // Código de país (58) + número sin el 0
-export const BUSINESS_EMAIL = "pedidos@tortasdalia.com";
+export const BUSINESS_PHONE = "+584125796291"; // Código de país (58) + número sin el 0
+export const BUSINESS_EMAIL = "mr.daniel.8.1.17@gmail.com";
 
 export const formatOrderMessage = (cart, totalUSD, dollarRate) => {
   const totalBs = (totalUSD * dollarRate).toFixed(2);
