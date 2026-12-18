@@ -1,13 +1,12 @@
-// Lista de números de WhatsApp (código de país 58 + número sin el + ni el 0)
+// Primera opción = Yanina | Segunda opción = Daniel
 export const BUSINESS_PHONES = [
-  { id: 'wa1', label: 'WhatsApp 1', number: '584125796291' },
-  { id: 'wa2', label: 'WhatsApp 2', number: '584128837733' },
+  { id: 'yanina', label: 'Yanina', number: '584128837733' },
+  { id: 'daniel', label: 'Daniel', number: '584125796291' },
 ];
 
-// Lista de correos
 export const BUSINESS_EMAILS = [
-  { id: 'mail1', label: 'Correo 1', address: 'mr.daniel.8.1.17@gmail.com' },
-  { id: 'mail2', label: 'Correo 2', address: 'yaninacquintero@gmail.com' },
+  { id: 'yanina', label: 'Yanina', address: 'yaninacquintero@gmail.com' },
+  { id: 'daniel', label: 'Daniel', address: 'mr.daniel.8.1.17@gmail.com' },
 ];
 
 export const formatOrderMessage = (cart, totalUSD, dollarRate) => {

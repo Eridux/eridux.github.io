@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Trash2, Plus, Minus, MessageCircle, Mail } from 'lucide-react';
+import { X, Trash2, Plus, Minus, MessageCircle, Mail, UserCheck } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import {
   BUSINESS_PHONES,
@@ -19,8 +19,9 @@ export const CartDrawer = () => {
     dollarRate,
   } = useCart();
 
-  const [selectedPhone, setSelectedPhone] = useState(BUSINESS_PHONES[0].number);
-  const [selectedEmail, setSelectedEmail] = useState(BUSINESS_EMAILS[0].address);
+  // Primera opción = Yanina en ambos canales
+  const [selectedPhone, setSelectedPhone] = useState(BUSINESS_PHONES[0]);
+  const [selectedEmail, setSelectedEmail] = useState(BUSINESS_EMAILS[0]);
 
   if (!isCartOpen) return null;
 
@@ -35,6 +36,7 @@ export const CartDrawer = () => {
           <button
             onClick={() => setIsCartOpen(false)}
             className="text-dalia-wine hover:bg-dalia-blush p-2 rounded-full transition"
+            aria-label="Cerrar carrito"
           >
             <X className="w-5 h-5" />
           </button>
@@ -64,17 +66,18 @@ export const CartDrawer = () => {
                   </p>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 bg-white border border-dalia-blush rounded-lg px-2 py-1">
-                      <button onClick={() => updateQuantity(item.id, -1)}>
+                      <button onClick={() => updateQuantity(item.id, -1)} aria-label="Restar cantidad">
                         <Minus className="w-3 h-3 text-dalia-wine" />
                       </button>
                       <span className="text-xs font-bold">{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item.id, 1)}>
+                      <button onClick={() => updateQuantity(item.id, 1)} aria-label="Sumar cantidad">
                         <Plus className="w-3 h-3 text-dalia-wine" />
                       </button>
                     </div>
                     <button
                       onClick={() => removeFromCart(item.id)}
                       className="text-red-500 hover:text-red-700 p-1"
+                      aria-label="Eliminar producto"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -99,51 +102,79 @@ export const CartDrawer = () => {
               </div>
             </div>
 
-            {/* WhatsApp */}
-            <div className="space-y-2">
-              {BUSINESS_PHONES.length > 1 && (
-                <select
-                  value={selectedPhone}
-                  onChange={(e) => setSelectedPhone(e.target.value)}
-                  className="w-full text-xs p-2 rounded-lg border border-dalia-petal/50 bg-white text-dalia-dark focus:outline-none focus:ring-2 focus:ring-dalia-wine"
-                >
-                  {BUSINESS_PHONES.map((phone) => (
-                    <option key={phone.id} value={phone.number}>
-                      {phone.label} (+{phone.number})
-                    </option>
-                  ))}
-                </select>
-              )}
+            {/* Bloque WhatsApp */}
+            <div className="p-3 rounded-2xl bg-white border border-dalia-blush shadow-xs space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-medium text-dalia-dark/70 px-0.5">
+                <span className="flex items-center gap-1">
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  Atiende por WhatsApp
+                </span>
+                <div className="inline-flex rounded-lg bg-dalia-cream p-0.5 border border-dalia-blush">
+                  {BUSINESS_PHONES.map((phone) => {
+                    const active = selectedPhone.id === phone.id;
+                    return (
+                      <button
+                        key={phone.id}
+                        type="button"
+                        onClick={() => setSelectedPhone(phone)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                          active
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'text-dalia-dark/70 hover:text-dalia-wine'
+                        }`}
+                      >
+                        {phone.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <a
-                href={getWhatsAppLink(cart, totalUSD, dollarRate, selectedPhone)}
+                href={getWhatsAppLink(cart, totalUSD, dollarRate, selectedPhone.number)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white font-medium py-3 rounded-xl transition shadow"
+                className="flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white font-semibold py-3 rounded-xl transition shadow-sm"
               >
-                <MessageCircle className="w-5 h-5" /> Pedir por WhatsApp
+                <MessageCircle className="w-5 h-5" />
+                Pedir por WhatsApp · {selectedPhone.label}
               </a>
             </div>
 
-            {/* Correo */}
-            <div className="space-y-2">
-              {BUSINESS_EMAILS.length > 1 && (
-                <select
-                  value={selectedEmail}
-                  onChange={(e) => setSelectedEmail(e.target.value)}
-                  className="w-full text-xs p-2 rounded-lg border border-dalia-petal/50 bg-white text-dalia-dark focus:outline-none focus:ring-2 focus:ring-dalia-wine"
-                >
-                  {BUSINESS_EMAILS.map((mail) => (
-                    <option key={mail.id} value={mail.address}>
-                      {mail.label} ({mail.address})
-                    </option>
-                  ))}
-                </select>
-              )}
+            {/* Bloque Correo */}
+            <div className="p-3 rounded-2xl bg-white border border-dalia-blush shadow-xs space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-medium text-dalia-dark/70 px-0.5">
+                <span className="flex items-center gap-1">
+                  <UserCheck className="w-3.5 h-3.5 text-dalia-wine" />
+                  Atiende por Correo
+                </span>
+                <div className="inline-flex rounded-lg bg-dalia-cream p-0.5 border border-dalia-blush">
+                  {BUSINESS_EMAILS.map((mail) => {
+                    const active = selectedEmail.id === mail.id;
+                    return (
+                      <button
+                        key={mail.id}
+                        type="button"
+                        onClick={() => setSelectedEmail(mail)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                          active
+                            ? 'bg-dalia-wine text-white shadow-xs'
+                            : 'text-dalia-dark/70 hover:text-dalia-wine'
+                        }`}
+                      >
+                        {mail.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <a
-                href={getMailtoLink(cart, totalUSD, dollarRate, selectedEmail)}
-                className="flex items-center justify-center gap-2 bg-dalia-wine hover:bg-dalia-berry text-white font-medium py-3 rounded-xl transition shadow"
+                href={getMailtoLink(cart, totalUSD, dollarRate, selectedEmail.address)}
+                className="flex items-center justify-center gap-2 bg-gradient-to-r from-dalia-wine to-dalia-berry hover:opacity-95 text-white font-semibold py-3 rounded-xl transition shadow-sm"
               >
-                <Mail className="w-5 h-5" /> Pedir por Correo
+                <Mail className="w-5 h-5" />
+                Pedir por Correo · {selectedEmail.label}
               </a>
             </div>
           </div>
