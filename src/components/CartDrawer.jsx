@@ -1,6 +1,12 @@
+import { useState } from 'react';
 import { X, Trash2, Plus, Minus, MessageCircle, Mail } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { getWhatsAppLink, getMailtoLink } from '../util/contact';
+import {
+  BUSINESS_PHONES,
+  BUSINESS_EMAILS,
+  getWhatsAppLink,
+  getMailtoLink,
+} from '../util/contact';
 
 export const CartDrawer = () => {
   const {
@@ -12,6 +18,9 @@ export const CartDrawer = () => {
     totalUSD,
     dollarRate,
   } = useCart();
+
+  const [selectedPhone, setSelectedPhone] = useState(BUSINESS_PHONES[0].number);
+  const [selectedEmail, setSelectedEmail] = useState(BUSINESS_EMAILS[0].address);
 
   if (!isCartOpen) return null;
 
@@ -90,17 +99,48 @@ export const CartDrawer = () => {
               </div>
             </div>
 
-            <div className="grid gap-2">
+            {/* WhatsApp */}
+            <div className="space-y-2">
+              {BUSINESS_PHONES.length > 1 && (
+                <select
+                  value={selectedPhone}
+                  onChange={(e) => setSelectedPhone(e.target.value)}
+                  className="w-full text-xs p-2 rounded-lg border border-dalia-petal/50 bg-white text-dalia-dark focus:outline-none focus:ring-2 focus:ring-dalia-wine"
+                >
+                  {BUSINESS_PHONES.map((phone) => (
+                    <option key={phone.id} value={phone.number}>
+                      {phone.label} (+{phone.number})
+                    </option>
+                  ))}
+                </select>
+              )}
               <a
-                href={getWhatsAppLink(cart, totalUSD, dollarRate)}
+                href={getWhatsAppLink(cart, totalUSD, dollarRate, selectedPhone)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white font-medium py-3 rounded-xl transition shadow"
               >
                 <MessageCircle className="w-5 h-5" /> Pedir por WhatsApp
               </a>
+            </div>
+
+            {/* Correo */}
+            <div className="space-y-2">
+              {BUSINESS_EMAILS.length > 1 && (
+                <select
+                  value={selectedEmail}
+                  onChange={(e) => setSelectedEmail(e.target.value)}
+                  className="w-full text-xs p-2 rounded-lg border border-dalia-petal/50 bg-white text-dalia-dark focus:outline-none focus:ring-2 focus:ring-dalia-wine"
+                >
+                  {BUSINESS_EMAILS.map((mail) => (
+                    <option key={mail.id} value={mail.address}>
+                      {mail.label} ({mail.address})
+                    </option>
+                  ))}
+                </select>
+              )}
               <a
-                href={getMailtoLink(cart, totalUSD, dollarRate)}
+                href={getMailtoLink(cart, totalUSD, dollarRate, selectedEmail)}
                 className="flex items-center justify-center gap-2 bg-dalia-wine hover:bg-dalia-berry text-white font-medium py-3 rounded-xl transition shadow"
               >
                 <Mail className="w-5 h-5" /> Pedir por Correo

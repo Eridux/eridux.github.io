@@ -1,6 +1,14 @@
-// Configura tus datos aquí:
-export const BUSINESS_PHONE = "+584125796291"; // Código de país (58) + número sin el 0
-export const BUSINESS_EMAIL = "mr.daniel.8.1.17@gmail.com";
+// Lista de números de WhatsApp (código de país 58 + número sin el + ni el 0)
+export const BUSINESS_PHONES = [
+  { id: 'wa1', label: 'WhatsApp 1', number: '584125796291' },
+  { id: 'wa2', label: 'WhatsApp 2', number: '584128837733' },
+];
+
+// Lista de correos
+export const BUSINESS_EMAILS = [
+  { id: 'mail1', label: 'Correo 1', address: 'mr.daniel.8.1.17@gmail.com' },
+  { id: 'mail2', label: 'Correo 2', address: 'yaninacquintero@gmail.com' },
+];
 
 export const formatOrderMessage = (cart, totalUSD, dollarRate) => {
   const totalBs = (totalUSD * dollarRate).toFixed(2);
@@ -17,13 +25,13 @@ export const formatOrderMessage = (cart, totalUSD, dollarRate) => {
   return text;
 };
 
-export const getWhatsAppLink = (cart, totalUSD, dollarRate) => {
+export const getWhatsAppLink = (cart, totalUSD, dollarRate, phoneNumber) => {
   const message = encodeURIComponent(formatOrderMessage(cart, totalUSD, dollarRate));
-  return `https://wa.me/${BUSINESS_PHONE}?text=${message}`;
+  return `https://wa.me/${phoneNumber}?text=${message}`;
 };
 
-export const getMailtoLink = (cart, totalUSD, dollarRate) => {
-  const subject = encodeURIComponent("Nuevo Pedido - Tortas Dalia");
+export const getMailtoLink = (cart, totalUSD, dollarRate, emailAddress) => {
+  const subject = encodeURIComponent('Nuevo Pedido - Tortas Dalia');
   const body = encodeURIComponent(formatOrderMessage(cart, totalUSD, dollarRate));
-  return `mailto:${BUSINESS_EMAIL}?subject=${subject}&body=${body}`;
+  return `mailto:${emailAddress}?subject=${subject}&body=${body}`;
 };
