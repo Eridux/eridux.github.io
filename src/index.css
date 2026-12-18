@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-dalia-wine: #6A1B39;
+  --color-dalia-berry: #9E2A55;
+  --color-dalia-petal: #E07A8F;
+  --color-dalia-blush: #FDE8ED;
+  --color-dalia-cream: #FFF9F5;
+  --color-dalia-gold: #C89B3C;
+  --color-dalia-dark: #2D1A22;
+
+  --font-serif: Georgia, serif;
+  --font-sans: Inter, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--color-dalia-cream);
+    color: var(--color-dalia-dark);
+    font-family: var(--font-sans);
+  }
+}
