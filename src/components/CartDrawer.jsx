@@ -4,251 +4,341 @@ import {
   Trash2,
   Plus,
   Minus,
+  MapPin,
   MessageCircle,
   Mail,
-  UserCheck,
-  MapPin,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useOrders } from '../context/OrdersContext';
 import {
   BUSINESS_PHONES,
   BUSINESS_EMAILS,
   getWhatsAppLink,
   getMailtoLink,
 } from '../util/contact';
-import { DeliveryMapModal } from './DeliveryMapModal';
+import {
+  PAGO_MOVIL_INFO,
+  BINANCE_PAY_INFO,
+  calculateBinanceTotal,
+} from '../util/payment';
+import { ContactSelector } from './ContactSelector';
+import { LocationPickerModal } from './LocationPickerModal';
 
-export const CartDrawer = () => {
+export const CartDrawer = ({ dollarRate }) => {
   const {
     cart,
     isCartOpen,
     setIsCartOpen,
-    removeFromCart,
     updateQuantity,
+    removeFromCart,
+    clearCart,
     totalUSD,
-    dollarRate,
+    hasPortionReservation,
   } = useCart();
+  const { createOrder } = useOrders();
 
-  // Primera opción = Yanina en ambos canales
-  const [selectedPhone, setSelectedPhone] = useState(BUSINESS_PHONES[0]);
-  const [selectedEmail, setSelectedEmail] = useState(BUSINESS_EMAILS[0]);
+  const [customerName, setCustomerName] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('pago_movil');
+  const [reference, setReference] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [delivery, setDelivery] = useState(null);
   const [isMapOpen, setIsMapOpen] = useState(false);
+  const [selectedPhoneId, setSelectedPhoneId] = useState('yanina');
+  const [selectedEmailId, setSelectedEmailId] = useState('yanina');
+  const [saving, setSaving] = useState(false);
 
   if (!isCartOpen) return null;
 
+  const effectiveMethod = hasPortionReservation ? 'reserva' : paymentMethod;
   const deliveryFee = delivery ? delivery.feeUSD : 0;
-  const grandTotalUSD = totalUSD + deliveryFee;
-  const totalBs = (grandTotalUSD * dollarRate).toFixed(2);
+  const baseTotalUSD = totalUSD + deliveryFee;
+  const { discount: binanceDiscount, finalUSD: binanceFinalUSD } =
+    calculateBinanceTotal(baseTotalUSD);
+
+  const discountUSD = effectiveMethod === 'binance' ? binanceDiscount : 0;
+  const grandTotalUSD =
+    effectiveMethod === 'binance' ? binanceFinalUSD : baseTotalUSD;
+  const grandTotalBs = (grandTotalUSD * (dollarRate || 0)).toFixed(2);
+
+  const selectedPhone =
+    BUSINESS_PHONES.find((p) => p.id === selectedPhoneId) || BUSINESS_PHONES[0];
+  const selectedEmail =
+    BUSINESS_EMAILS.find((e) => e.id === selectedEmailId) || BUSINESS_EMAILS[0];
+
+  const handleConfirm = async (channel) => {
+    if (cart.length === 0) return;
+    setSaving(true);
+    try {
+      const paymentStatus =
+        effectiveMethod === 'reserva'
+          ? dueDate
+            ? 'fiado'
+            : 'reservado'
+          : 'reservado';
+
+      const created = await createOrder({
+        customerName: customerName.trim() || 'Cliente',
+        items: cart,
+        subtotalUSD: totalUSD,
+        delivery,
+        discountUSD,
+        totalUSD: grandTotalUSD,
+        amountPaidUSD: 0,
+        paymentMethod: effectiveMethod,
+        paymentStatus,
+        reference: reference.trim(),
+        dueDate: effectiveMethod === 'reserva' ? dueDate : '',
+        hasPortionReservation,
+      });
+
+      const details = {
+        orderCode: created.code,
+        customerName: created.customerName,
+        method: effectiveMethod,
+        discountUSD,
+        reference: reference.trim(),
+        dueDate,
+        hasPortionReservation,
+      };
+
+      const url =
+        channel === 'email'
+          ? getMailtoLink(
+              cart,
+              totalUSD,
+              dollarRate || 0,
+              selectedEmail.address,
+              delivery,
+              details
+            )
+          : getWhatsAppLink(
+              cart,
+              totalUSD,
+              dollarRate || 0,
+              selectedPhone.number,
+              delivery,
+              details
+            );
+
+      window.open(url, '_blank', 'noopener,noreferrer');
+      clearCart();
+      setReference('');
+      setDueDate('');
+      setIsCartOpen(false);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm">
-      <div className="bg-white w-full max-w-md h-full flex flex-col shadow-2xl">
-        {/* Header */}
-        <div className="p-5 border-b border-dalia-blush flex items-center justify-between bg-dalia-cream">
-          <h2 className="text-xl font-serif font-bold text-dalia-wine">Tu Pedido</h2>
-          <button
-            type="button"
-            onClick={() => setIsCartOpen(false)}
-            className="text-dalia-wine hover:bg-dalia-blush p-2 rounded-full transition"
-            aria-label="Cerrar carrito"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Lista de productos */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {cart.length === 0 ? (
-            <div className="text-center text-dalia-dark/60 py-16">
-              Tu carrito está vacío. ¡Agrega una deliciosa torta!
-            </div>
-          ) : (
-            cart.map((item) => (
-              <div
-                key={item.id}
-                className="flex gap-3 p-3 rounded-xl border border-dalia-blush bg-dalia-cream/40"
-              >
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  className="w-16 h-16 rounded-lg object-cover"
-                />
-                <div className="flex-1">
-                  <h4 className="font-semibold text-sm text-dalia-wine">{item.name}</h4>
-                  <p className="text-xs text-dalia-dark/70 mb-2">
-                    ${item.price.toFixed(2)} c/u
-                  </p>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 bg-white border border-dalia-blush rounded-lg px-2 py-1">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.id, -1)}
-                        aria-label="Restar cantidad"
-                      >
-                        <Minus className="w-3 h-3 text-dalia-wine" />
-                      </button>
-                      <span className="text-xs font-bold">{item.quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.id, 1)}
-                        aria-label="Sumar cantidad"
-                      >
-                        <Plus className="w-3 h-3 text-dalia-wine" />
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeFromCart(item.id)}
-                      className="text-red-500 hover:text-red-700 p-1"
-                      aria-label="Eliminar producto"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Footer / Checkout */}
-        {cart.length > 0 && (
-          <div className="p-5 border-t border-dalia-blush bg-dalia-cream space-y-4">
-            {/* Selector de ubicación para delivery */}
+    <>
+      <div className="fixed inset-0 z-40 flex justify-end bg-black/50 backdrop-blur-xs">
+        <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+            <h2 className="text-lg font-bold text-neutral-900">Tu pedido</h2>
             <button
               type="button"
-              onClick={() => setIsMapOpen(true)}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-dalia-petal/50 hover:border-dalia-wine text-xs font-medium text-dalia-wine transition shadow-xs"
+              onClick={() => setIsCartOpen(false)}
+              className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100"
             >
-              <span className="flex items-center gap-1.5">
-                <MapPin className="w-4 h-4" />
-                {delivery
-                  ? `Ubicación fijada (${delivery.distanceKm} km)`
-                  : 'Elegir ubicación para delivery'}
-              </span>
-              <span className="font-bold">
-                {delivery ? `$${delivery.feeUSD.toFixed(2)}` : 'Calcular'}
-              </span>
+              <X className="h-5 w-5" />
             </button>
-
-            {/* Totales */}
-            <div className="space-y-1">
-              {delivery && (
-                <div className="flex justify-between text-xs text-dalia-dark/70">
-                  <span>Subtotal tortas + Delivery:</span>
-                  <span>
-                    ${totalUSD.toFixed(2)} + ${deliveryFee.toFixed(2)}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between text-lg font-bold text-dalia-dark">
-                <span>Total USD:</span>
-                <span>${grandTotalUSD.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-sm text-dalia-wine font-medium">
-                <span>Total Bs (Tasa {dollarRate.toFixed(2)}):</span>
-                <span>Bs. {totalBs}</span>
-              </div>
-            </div>
-
-            {/* Bloque WhatsApp */}
-            <div className="p-3 rounded-2xl bg-white border border-dalia-blush shadow-xs space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-medium text-dalia-dark/70 px-0.5">
-                <span className="flex items-center gap-1">
-                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  Atiende por WhatsApp
-                </span>
-                <div className="inline-flex rounded-lg bg-dalia-cream p-0.5 border border-dalia-blush">
-                  {BUSINESS_PHONES.map((phone) => {
-                    const active = selectedPhone.id === phone.id;
-                    return (
-                      <button
-                        key={phone.id}
-                        type="button"
-                        onClick={() => setSelectedPhone(phone)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                          active
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'text-dalia-dark/70 hover:text-dalia-wine'
-                        }`}
-                      >
-                        {phone.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <a
-                href={getWhatsAppLink(
-                  cart,
-                  totalUSD,
-                  dollarRate,
-                  selectedPhone.number,
-                  delivery
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white font-semibold py-3 rounded-xl transition shadow-sm"
-              >
-                <MessageCircle className="w-5 h-5" />
-                Pedir por WhatsApp · {selectedPhone.label}
-              </a>
-            </div>
-
-            {/* Bloque Correo */}
-            <div className="p-3 rounded-2xl bg-white border border-dalia-blush shadow-xs space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-medium text-dalia-dark/70 px-0.5">
-                <span className="flex items-center gap-1">
-                  <UserCheck className="w-3.5 h-3.5 text-dalia-wine" />
-                  Atiende por Correo
-                </span>
-                <div className="inline-flex rounded-lg bg-dalia-cream p-0.5 border border-dalia-blush">
-                  {BUSINESS_EMAILS.map((mail) => {
-                    const active = selectedEmail.id === mail.id;
-                    return (
-                      <button
-                        key={mail.id}
-                        type="button"
-                        onClick={() => setSelectedEmail(mail)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
-                          active
-                            ? 'bg-dalia-wine text-white shadow-xs'
-                            : 'text-dalia-dark/70 hover:text-dalia-wine'
-                        }`}
-                      >
-                        {mail.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <a
-                href={getMailtoLink(
-                  cart,
-                  totalUSD,
-                  dollarRate,
-                  selectedEmail.address,
-                  delivery
-                )}
-                className="flex items-center justify-center gap-2 bg-gradient-to-r from-dalia-wine to-dalia-berry hover:opacity-95 text-white font-semibold py-3 rounded-xl transition shadow-sm"
-              >
-                <Mail className="w-5 h-5" />
-                Pedir por Correo · {selectedEmail.label}
-              </a>
-            </div>
           </div>
-        )}
+
+          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            {cart.length === 0 ? (
+              <p className="py-12 text-center text-sm text-neutral-500">
+                Tu carrito está vacío.
+              </p>
+            ) : (
+              <>
+                <div className="space-y-2.5">
+                  {cart.map((item) => (
+                    <div
+                      key={item.cartItemId}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-200 p-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold text-neutral-900">
+                          {item.name}
+                        </div>
+                        <div className="text-[11px] text-neutral-500">
+                          {item.orderMode === 'portion'
+                            ? `Porción (Reserva · ${item.sizeLabel || 'Media'})`
+                            : `${item.sizeLabel || 'Media'} · ${item.diameter || ''}`}
+                        </div>
+                        <div className="text-xs font-semibold text-rose-700">
+                          ${Number(item.price).toFixed(2)} c/u
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.cartItemId, -1)}
+                          className="rounded-lg border border-neutral-200 p-1 hover:bg-neutral-100"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-5 text-center text-xs font-bold">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.cartItemId, 1)}
+                          className="rounded-lg border border-neutral-200 p-1 hover:bg-neutral-100"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(item.cartItemId)}
+                          className="ml-1 rounded-lg p-1 text-red-500 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  placeholder="Tu nombre"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-rose-500"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setIsMapOpen(true)}
+                  className="flex w-full items-center justify-between rounded-xl border border-neutral-300 px-3 py-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+                >
+                  <span className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-rose-600" />
+                    {delivery
+                      ? `Delivery: ${delivery.distanceKm} km ($${delivery.feeUSD.toFixed(2)})`
+                      : 'Seleccionar ubicación de delivery'}
+                  </span>
+                  <span className="text-rose-600">Mapa</span>
+                </button>
+
+                {hasPortionReservation ? (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    Tu pedido incluye porciones, por lo que queda en modalidad{' '}
+                    <strong>Reserva</strong> hasta completar la torta entera.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-neutral-100 p-1">
+                    {[
+                      { id: 'pago_movil', label: 'Pago Móvil' },
+                      { id: 'binance', label: `Binance -${BINANCE_PAY_INFO.discountPercent}%` },
+                      { id: 'reserva', label: 'Reserva/Fiado' },
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(m.id)}
+                        className={`rounded-lg py-1.5 text-[11px] font-bold transition ${
+                          paymentMethod === m.id
+                            ? 'bg-white text-neutral-900 shadow-xs'
+                            : 'text-neutral-600'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {effectiveMethod === 'pago_movil' && (
+                  <div className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-700 space-y-0.5">
+                    <div><strong>Banco:</strong> {PAGO_MOVIL_INFO.bank}</div>
+                    <div><strong>Tel:</strong> {PAGO_MOVIL_INFO.phone}</div>
+                    <div><strong>CI:</strong> {PAGO_MOVIL_INFO.idNumber}</div>
+                  </div>
+                )}
+
+                {effectiveMethod === 'binance' && (
+                  <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 space-y-0.5">
+                    <div><strong>Pay ID:</strong> {BINANCE_PAY_INFO.payId}</div>
+                    <div><strong>Correo:</strong> {BINANCE_PAY_INFO.email}</div>
+                    <div><strong>Ahorras:</strong> ${binanceDiscount.toFixed(2)}</div>
+                  </div>
+                )}
+
+                {effectiveMethod === 'reserva' ? (
+                  <label className="block text-xs font-semibold text-neutral-600">
+                    Fecha acordada de pago (opcional)
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs outline-none focus:border-rose-500"
+                    />
+                  </label>
+                ) : (
+                  <input
+                    type="text"
+                    placeholder="Referencia de pago (últimos dígitos)"
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs outline-none focus:border-rose-500"
+                  />
+                )}
+
+                <ContactSelector
+                  selectedPhoneId={selectedPhoneId}
+                  onSelectPhoneId={setSelectedPhoneId}
+                  selectedEmailId={selectedEmailId}
+                  onSelectEmailId={setSelectedEmailId}
+                />
+              </>
+            )}
+          </div>
+
+          {cart.length > 0 && (
+            <div className="space-y-3 border-t border-neutral-200 p-5">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-neutral-600">Total final</span>
+                <div className="text-right">
+                  <div className="text-lg font-extrabold text-neutral-900">
+                    ${grandTotalUSD.toFixed(2)}
+                  </div>
+                  <div className="text-xs text-neutral-500">Bs. {grandTotalBs}</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleConfirm('whatsapp')}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleConfirm('email')}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  <Mail className="h-4 w-4" />
+                  Correo
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      <DeliveryMapModal
+      <LocationPickerModal
         isOpen={isMapOpen}
         onClose={() => setIsMapOpen(false)}
-        onConfirm={(data) => setDelivery(data)}
+        onSelectLocation={setDelivery}
         initialLocation={delivery}
       />
-    </div>
+    </>
   );
 };

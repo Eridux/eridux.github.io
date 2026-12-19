@@ -1,55 +1,64 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { fetchDollarRate } from '../util/api';
 
 const CartContext = createContext();
 
 export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [dollarRate, setDollarRate] = useState(40.0);
-  const [loadingRate, setLoadingRate] = useState(true);
 
-  useEffect(() => {
-    const loadRate = async () => {
-      const rate = await fetchDollarRate();
-      setDollarRate(rate);
-      setLoadingRate(false);
-    };
-    loadRate();
-  }, []);
-
-  const addToCart = (cake) => {
+  const addToCart = (item) => {
+    const key = item.cartItemId || `${item.id}-${item.sizeId || 'medium'}-${item.orderMode || 'whole'}`;
     setCart((prev) => {
-      const existing = prev.find((item) => item.id === cake.id);
+      const existing = prev.find((p) => (p.cartItemId || p.id) === key);
       if (existing) {
-        toast.success(`Se añadió otra "${cake.name}" al carrito`);
-        return prev.map((item) =>
-          item.id === cake.id ? { ...item, quantity: item.quantity + 1 } : item
+        return prev.map((p) =>
+          (p.cartItemId || p.id) === key
+            ? { ...p, quantity: p.quantity + (item.quantity || 1) }
+            : p
         );
       }
-      toast.success(`"${cake.name}" agregada al carrito`);
-      return [...prev, { ...cake, quantity: 1 }];
+      return [...prev, { ...item, cartItemId: key, quantity: item.quantity || 1 }];
     });
+    toast.success(
+      item.orderMode === 'portion'
+        ? `Porción reservada: ${item.name}`
+        : `Agregado al carrito: ${item.name}`
+    );
   };
 
-  const removeFromCart = (id) => {
-    setCart((prev) => prev.filter((item) => item.id !== id));
-    toast.info('Producto eliminado del carrito');
-  };
-
-  const updateQuantity = (id, amount) => {
+  const updateQuantity = (cartItemId, delta) => {
     setCart((prev) =>
       prev
         .map((item) =>
-          item.id === id ? { ...item, quantity: item.quantity + amount } : item
+          item.cartItemId === cartItemId
+            ? { ...item, quantity: item.quantity + delta }
+            : item
         )
         .filter((item) => item.quantity > 0)
     );
   };
 
-  const totalUSD = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const removeFromCart = (cartItemId) => {
+    setCart((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
+  };
+
+  const clearCart = () => setCart([]);
+
+  const totalUSD = useMemo(
+    () => cart.reduce((sum, item) => sum + Number(item.price || 0) * item.quantity, 0),
+    [cart]
+  );
+
+  const totalItems = useMemo(
+    () => cart.reduce((sum, item) => sum + item.quantity, 0),
+    [cart]
+  );
+
+  const hasPortionReservation = useMemo(
+    () => cart.some((item) => item.orderMode === 'portion' || item.isReservationOnly),
+    [cart]
+  );
 
   return (
     <CartContext.Provider
@@ -57,13 +66,13 @@ export const CartProvider = ({ children }) => {
         cart,
         isCartOpen,
         setIsCartOpen,
-        dollarRate,
-        loadingRate,
         addToCart,
-        removeFromCart,
         updateQuantity,
+        removeFromCart,
+        clearCart,
         totalUSD,
         totalItems,
+        hasPortionReservation,
       }}
     >
       {children}
