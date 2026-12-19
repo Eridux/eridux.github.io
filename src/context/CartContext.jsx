@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 const CartContext = createContext();
@@ -6,9 +6,37 @@ const CartContext = createContext();
 export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [dollarRate, setDollarRate] = useState(0);
+  const [loadingRate, setLoadingRate] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchRate = async () => {
+      try {
+        const res = await fetch('https://ve.dolarapi.com/v1/dolares/oficial');
+        const data = await res.json();
+        const rate = Number(data?.promedio ?? data?.venta ?? 0);
+        if (!cancelled && rate > 0) {
+          setDollarRate(rate);
+        }
+      } catch {
+        // Si falla la red, dollarRate queda en 0 y la UI no revienta
+      } finally {
+        if (!cancelled) setLoadingRate(false);
+      }
+    };
+
+    fetchRate();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const addToCart = (item) => {
-    const key = item.cartItemId || `${item.id}-${item.sizeId || 'medium'}-${item.orderMode || 'whole'}`;
+    const key =
+      item.cartItemId ||
+      `${item.id}-${item.sizeId || 'medium'}-${item.orderMode || 'whole'}`;
     setCart((prev) => {
       const existing = prev.find((p) => (p.cartItemId || p.id) === key);
       if (existing) {
@@ -73,6 +101,8 @@ export const CartProvider = ({ children }) => {
         totalUSD,
         totalItems,
         hasPortionReservation,
+        dollarRate,
+        loadingRate,
       }}
     >
       {children}
